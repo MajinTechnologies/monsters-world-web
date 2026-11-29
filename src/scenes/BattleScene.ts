@@ -15,9 +15,6 @@ type AimHit =
 /** Minimum travel distance (px) for a hit to count as a real surface hit. */
 const HIT_EPS = 0.75;
 
-/** Distance (px) to advance past a bounce point so we leave the surface cleanly. */
-const BOUNCE_NUDGE = 1.0;
-
 export class BattleScene extends Phaser.Scene {
   private player: Phaser.Physics.Matter.Image | null = null;
   private enemyBody: MatterJS.BodyType | null = null;
@@ -434,28 +431,41 @@ export class BattleScene extends Phaser.Scene {
 
     return best;
   }
-  private drawDottedSegment(x1: number, y1: number, x2: number, y2: number, segmentLength: number): void {
-    if (!this.directionLine) return;
+  private drawDottedSegment(x1: number, y1: number, x2: number, y2: number, segmentLength: number, phase = 0): void {
+    const g = this.directionLine;
+    if (!g || segmentLength <= 0) return;
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.sqrt(dx * dx + dy * dy);
     if (len < 1) return;
-    const segments = Math.floor(len / segmentLength);
-    for (let i = 0; i < segments; i += 2) {
-      const t1 = i / segments;
-      const t2 = Math.min((i + 1) / segments, 1);
-      const sx1 = Phaser.Math.Linear(x1, x2, t1);
-      const sy1 = Phaser.Math.Linear(y1, y2, t1);
-      const sx2 = Phaser.Math.Linear(x1, x2, t2);
-      const sy2 = Phaser.Math.Linear(y1, y2, t2);
-      this.directionLine.lineBetween(sx1, sy1, sx2, sy2);
+
+    // `phase` is the accumulated DRAWN distance (`arc`), not the swept probe
+    // distance (`hit.t`). It is anchored at the start of the segment (the ball
+    // edge) and advances along it, so a shared phase stays continuous through
+    // bounces.
+    const period = segmentLength * 2;
+    const phaseMod = ((phase % period) + period) % period;
+    for (let k = 0; ; k++) {
+      const start = k * period - phaseMod;
+      if (start >= len) break;
+      const dashStart = Math.max(0, start);
+      const dashEnd = Math.min(len, start + segmentLength);
+      if (dashEnd > dashStart) {
+        const t1 = dashStart / len;
+        const t2 = dashEnd / len;
+        g.lineBetween(
+          Phaser.Math.Linear(x1, x2, t1), Phaser.Math.Linear(y1, y2, t1),
+          Phaser.Math.Linear(x1, x2, t2), Phaser.Math.Linear(y1, y2, t2)
+        );
+      }
     }
   }
 
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
     if (!this.isDragging || !this.player || !this.directionLine) return;
 
-    // Slingshot: ball stays at dragOrigin, line shows launch trajectory with wall/obstacle bounces
+    // Slingshot: the ball stays at dragOrigin; draw a fixed 300 px preview from
+    // its edge, with up to 2 bounces and a continuous dash pattern.
     this.directionLine.clear();
     this.directionLine.lineStyle(3, 0xffffff, 0.5);
 
@@ -466,16 +476,16 @@ export class BattleScene extends Phaser.Scene {
 
     if (dist < 10) return;
 
-    let nx = dirX / dist;
-    let ny = dirY / dist;
+    const nx = dirX / dist;
+    const ny = dirY / dist;
 
-    // Line length = drag distance (clamped)
-    const lineLength = Math.min(dist, 400);
+    // Fixed preview length (independent of drag distance)
+    const lineLength = 300;
 
     // Start from edge of ball
     const ballRadius = 36;
-    let posX = this.dragOrigin.x + nx * (ballRadius + 6);
-    let posY = this.dragOrigin.y + ny * (ballRadius + 6);
+    const posX = this.dragOrigin.x + nx * (ballRadius + 6);
+    const posY = this.dragOrigin.y + ny * (ballRadius + 6);
 
     // Arena bounds (matching world bounds)
     const left = 60;
@@ -483,49 +493,86 @@ export class BattleScene extends Phaser.Scene {
     const top = 110;
     const bottom = 110 + 1700;
 
-    let remaining = lineLength;
-    let bounces = 0;
-    const maxBounces = 2; // allow prediction over pinball obstacles
     const segmentLength = 15;
 
-    // Defensive limit: bounces + 1 straight segment (the loop always consumes
-    // `remaining`, this just guards against pathological float behaviour).
-    const maxIterations = maxBounces + 2;
-    for (let i = 0; i < maxIterations && bounces <= maxBounces && remaining > HIT_EPS; i++) {
-      const hit = this.getAimHit(posX, posY, nx, ny, remaining, left, right, top, bottom, ballRadius);
+    // Local trace state: `px,py` is the collision probe origin, `sx,sy` is the
+    // point the next dotted leg is drawn from. They diverge after a bounce: the
+    // probe nudges inside the expanded surface so the same hit returns null,
+    // while the drawing still starts at the elbow (no visible gap).
+    let px = posX;
+    let py = posY;
+    let sx = posX;
+    let sy = posY;
+    let dx = nx;
+    let dy = ny;
+    let remaining = lineLength;
+    let arc = 0;
+    let bounces = 0;
+    let forceFinalLeg = false;
+    const elbows: Array<{ x: number; y: number }> = [];
+    const minExitLeg = segmentLength * 2;
+
+    while ((bounces < 2 && remaining > HIT_EPS) || forceFinalLeg) {
+      const probeLength = forceFinalLeg ? minExitLeg : remaining;
+      const hit = forceFinalLeg
+        ? null
+        : this.getAimHit(px, py, dx, dy, probeLength, left, right, top, bottom, ballRadius);
 
       if (!hit) {
-        const endX = posX + nx * remaining;
-        const endY = posY + ny * remaining;
-        this.drawDottedSegment(posX, posY, endX, endY, segmentLength);
+        this.drawDottedSegment(
+          sx, sy, sx + dx * probeLength, sy + dy * probeLength, segmentLength, arc
+        );
+        arc += probeLength;
+        remaining = 0;
+        forceFinalLeg = false;
         break;
       }
 
-      this.drawDottedSegment(posX, posY, hit.x, hit.y, segmentLength);
-      remaining -= hit.t;
+      // Minkowski equivalence: the swept-circle contact minus ballRadius along
+      // the normal is the r=0 contact on the visible shape. Matter physics is
+      // untouched; only the drawn endpoint moves to the visible surface.
+      const visualHit = { x: hit.x - ballRadius * hit.nx, y: hit.y - ballRadius * hit.ny };
+      const leg = Math.hypot(visualHit.x - sx, visualHit.y - sy);
+      const vx = visualHit.x;
+      const vy = visualHit.y;
 
-      // Reflect direction across the hit normal (entry faces always have dot < 0).
-      const dot = nx * hit.nx + ny * hit.ny;
-      if (dot >= 0) break; // already moving away: nothing sensible to reflect
+      this.drawDottedSegment(sx, sy, visualHit.x, visualHit.y, segmentLength, arc);
+      arc += leg;
+      remaining = Math.max(0, remaining - leg);
 
-      let rx = nx - 2 * dot * hit.nx;
-      let ry = ny - 2 * dot * hit.ny;
-      const rlen = Math.sqrt(rx * rx + ry * ry);
-      if (rlen < 1e-6) break; // degenerate (grazing) reflection
+      const dot = dx * hit.nx + dy * hit.ny;
+      if (dot >= 0) break; // back-face / grazing contact: stop, do not flip
 
-      rx /= rlen;
-      ry /= rlen;
+      const rx = dx - 2 * dot * hit.nx;
+      const ry = dy - 2 * dot * hit.ny;
+      const rlen = Math.hypot(rx, ry);
+      if (rlen < 1e-6) break; // degenerate reflection
 
-      // Advance past the surface along the reflected normal. The nudge is larger
-      // than HIT_EPS so the same surface is not re-detected, keeping the line
-      // from folding back onto the obstacle.
-      remaining -= BOUNCE_NUDGE;
-      posX = hit.x + rx * BOUNCE_NUDGE;
-      posY = hit.y + ry * BOUNCE_NUDGE;
-      nx = rx;
-      ny = ry;
+      // A real bounce gets a visible elbow marker at the polyline corner.
+      elbows.push({ x: visualHit.x, y: visualHit.y });
+
+      // Anti re-detection: the next probe starts ~2 px inside the expanded
+      // shape (the same hit now yields null); the elbow stays at vx,vy.
+      px = vx - hit.nx * 2;
+      py = vy - hit.ny * 2;
+      sx = vx;
+      sy = vy;
+      dx = rx / rlen;
+      dy = ry / rlen;
       bounces++;
+
+      // Budget spent exactly at the elbow: still draw a short exit leg so the
+      // bounce and the start of the rebound remain visible.
+      if (remaining <= HIT_EPS) forceFinalLeg = true;
+
+      // At the 2nd bounce off an arena wall, force a short exit leg so the line
+      // never ends at the elbow. Obstacles keep the old behaviour (no exit leg).
+      if (hit.kind === 'wall' && bounces >= 2) forceFinalLeg = true;
     }
+
+    // Draw elbow markers last so they sit above the dotted legs.
+    this.directionLine.fillStyle(0xffffff, 0.95);
+    for (const e of elbows) this.directionLine.fillCircle(e.x, e.y, 4);
   }
 
   private onPointerUp(pointer: Phaser.Input.Pointer): void {
