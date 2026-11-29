@@ -12,6 +12,12 @@ type AimHit =
   | { kind: 'wall'; t: number; nx: number; ny: number; x: number; y: number }
   | { kind: 'obstacle'; t: number; nx: number; ny: number; x: number; y: number };
 
+/** Minimum travel distance (px) for a hit to count as a real surface hit. */
+const HIT_EPS = 0.75;
+
+/** Distance (px) to advance past a bounce point so we leave the surface cleanly. */
+const BOUNCE_NUDGE = 1.0;
+
 export class BattleScene extends Phaser.Scene {
   private player: Phaser.Physics.Matter.Image | null = null;
   private enemyBody: MatterJS.BodyType | null = null;
@@ -20,6 +26,7 @@ export class BattleScene extends Phaser.Scene {
   private canDrag = true;
   private directionLine: Phaser.GameObjects.Graphics | null = null;
   private obstacleGraphics: Phaser.GameObjects.Graphics | null = null;
+  private wasInsideBooster = false;
 
   // Level context
   private campaign?: CampaignConfig;
@@ -38,6 +45,7 @@ export class BattleScene extends Phaser.Scene {
     this.enemyHp = 100;
     this.isDragging = false;
     this.canDrag = true;
+    this.wasInsideBooster = false;
   }
 
   private returnToLevelSelect(): void {
@@ -63,6 +71,17 @@ export class BattleScene extends Phaser.Scene {
     // --- Obstacles (pinball layout, static physics + visuals) ---
     this.obstacleGraphics = this.add.graphics();
     this.spawnObstacles();
+
+    // --- Speed boost zones (visual only: trigger, no physics body / no aim bounce) ---
+    const boosterGraphics = this.add.graphics();
+    boosterGraphics.fillStyle(0x22c55e, 0.4);
+    boosterGraphics.lineStyle(3, 0x4ade80, 0.9);
+    for (const booster of this.level?.boosters ?? []) {
+      const bx = booster.x - booster.width / 2;
+      const by = booster.y - booster.height / 2;
+      boosterGraphics.fillRect(bx, by, booster.width, booster.height);
+      boosterGraphics.strokeRect(bx, by, booster.width, booster.height);
+    }
 
     // --- Player ball (purple, dynamic) ---
     const playerCircle = this.add.circle(540, 1610, 36, 0x8b5cf6);
@@ -141,6 +160,20 @@ export class BattleScene extends Phaser.Scene {
       } else if (velocity >= 0.3) {
         this.canDrag = false;
       }
+
+      // Boost only on entry (edge detection): never re-apply while inside,
+      // otherwise frictionAir would be outpaced and speed would grow forever.
+      const pos = body.position;
+      const isInsideBooster = (this.level?.boosters ?? []).some((b) =>
+        Math.abs(pos.x - b.x) <= b.width / 2 && Math.abs(pos.y - b.y) <= b.height / 2
+      );
+      if (isInsideBooster && !this.wasInsideBooster) {
+        this.matter.body.setVelocity(body, {
+          x: body.velocity.x * 2,
+          y: body.velocity.y * 2,
+        });
+      }
+      this.wasInsideBooster = isInsideBooster;
     }
   }
 
@@ -155,6 +188,8 @@ export class BattleScene extends Phaser.Scene {
     // Allow drag within 180px radius
     if (dist < 180) {
       this.isDragging = true;
+      // Fresh launch can trigger the booster again.
+      this.wasInsideBooster = false;
 
       // Save ball position as slingshot origin
       this.dragOrigin.x = this.player.x;
@@ -205,129 +240,199 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Swept circle (radius `r`, moving along unit dir `dx,dy`) vs static circle.
+   * Returns the *entry* intersection only. If the ray origin is already inside
+   * (or overlapping) the expanded circle there is no entry point, so `null` is
+   * returned: reporting the exit point here is what made the aim line "pass
+   * through" obstacles.
+   */
   private rayCircleHit(
     px: number, py: number, dx: number, dy: number, r: number, maxT: number, cx: number, cy: number, cr: number
   ): { t: number; nx: number; ny: number; x: number; y: number } | null {
     const R = r + cr;
     const ox = px - cx;
     const oy = py - cy;
-    const b = 2 * (ox * dx + oy * dy);
+    // c < 0 => origin inside the expanded circle (overlapping / stuck).
     const c = ox * ox + oy * oy - R * R;
+    if (c < 0) return null;
+
+    // a = 1 because (dx,dy) is a unit vector.
+    const b = 2 * (ox * dx + oy * dy);
     const disc = b * b - 4 * c;
     if (disc < 0) return null;
-    const sqrt = Math.sqrt(disc);
-    const t1 = (-b - sqrt) / 2;
-    const t2 = (-b + sqrt) / 2;
-    const t = t1 > 0.001 ? t1 : t2 > 0.001 ? t2 : -1;
-    if (t <= 0.001 || t >= maxT) return null;
+
+    const sqrtD = Math.sqrt(disc);
+    const t = (-b - sqrtD) / 2; // entry root (never the exit root)
+    if (!(t > HIT_EPS) || t >= maxT) return null;
+
     const x = px + dx * t;
     const y = py + dy * t;
-    const nx = (x - cx) / R;
-    const ny = (y - cy) / R;
-    return { t, nx, ny, x, y };
+    return { t, nx: (x - cx) / R, ny: (y - cy) / R, x, y };
   }
 
+  /**
+   * Swept circle (radius `r`) vs rotated rectangle using a local-space slab test
+   * on the rectangle expanded by `r`. Only *entry* intersections are valid: if
+   * the origin is already inside the expanded rect (or only an exit remains),
+   * `null` is returned so the prediction cannot tunnel through the guard.
+   */
   private rayRectHit(
     px: number, py: number, dx: number, dy: number, r: number, maxT: number,
     cx: number, cy: number, hw: number, hh: number, angleRad: number
   ): { t: number; nx: number; ny: number; x: number; y: number } | null {
-    // Transform ray into rect local space (unrotate by -angle around center)
-    const cos = Math.cos(-angleRad);
-    const sin = Math.sin(-angleRad);
-    const lpx = (px - cx) * cos - (py - cy) * sin;
-    const lpy = (px - cx) * sin + (py - cy) * cos;
-    const ldx = dx * cos - dy * sin;
-    const ldy = dx * sin + dy * cos;
+    // World -> local space (rotate by -angle around the rect center)
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+    const relX = px - cx;
+    const relY = py - cy;
+    const lpx = relX * cos + relY * sin;
+    const lpy = -relX * sin + relY * cos;
+    const ldx = dx * cos + dy * sin;
+    const ldy = -dx * sin + dy * cos;
 
     const minX = -hw - r;
     const maxX = hw + r;
     const minY = -hh - r;
     const maxY = hh + r;
 
-    let tMin = -Infinity;
-    let tMax = Infinity;
-    let hitNx = 0;
-    let hitNy = 0;
+    let tEnter = -Infinity;
+    let tExit = Infinity;
+    let nEnterX = 0;
+    let nEnterY = 0;
 
-    if (Math.abs(ldx) < 1e-6) {
+    // X slab
+    if (Math.abs(ldx) < 1e-8) {
+      // Axis-parallel: origin must already be within the slab.
       if (lpx < minX || lpx > maxX) return null;
     } else {
       const inv = 1 / ldx;
-      let t1 = (minX - lpx) * inv;
-      let t2 = (maxX - lpx) * inv;
-      let n1x = -1, n1y = 0, n2x = 1, n2y = 0;
-      if (t1 > t2) { [t1, t2] = [t2, t1]; [n1x, n2x] = [n2x, n1x]; [n1y, n2y] = [n2y, n1y]; }
-      if (t1 > tMin) { tMin = t1; hitNx = n1x; hitNy = n1y; }
-      tMax = Math.min(tMax, t2);
-      if (tMin > tMax) return null;
+      let tNear = (minX - lpx) * inv;
+      let tFar = (maxX - lpx) * inv;
+      let nNearX = -1;
+      if (tNear > tFar) {
+        [tNear, tFar] = [tFar, tNear];
+        nNearX = 1;
+      }
+      if (tNear > tEnter) {
+        tEnter = tNear;
+        nEnterX = nNearX;
+        nEnterY = 0;
+      }
+      if (tFar < tExit) tExit = tFar;
+      if (tEnter > tExit) return null;
     }
 
-    if (Math.abs(ldy) < 1e-6) {
+    // Y slab
+    if (Math.abs(ldy) < 1e-8) {
       if (lpy < minY || lpy > maxY) return null;
     } else {
       const inv = 1 / ldy;
-      let t1 = (minY - lpy) * inv;
-      let t2 = (maxY - lpy) * inv;
-      let n1x = 0, n1y = -1, n2x = 0, n2y = 1;
-      if (t1 > t2) { [t1, t2] = [t2, t1]; [n1x, n2x] = [n2x, n1x]; [n1y, n2y] = [n2y, n1y]; }
-      if (t1 > tMin) { tMin = t1; hitNx = n1x; hitNy = n1y; }
-      tMax = Math.min(tMax, t2);
-      if (tMin > tMax) return null;
+      let tNear = (minY - lpy) * inv;
+      let tFar = (maxY - lpy) * inv;
+      let nNearY = -1;
+      if (tNear > tFar) {
+        [tNear, tFar] = [tFar, tNear];
+        nNearY = 1;
+      }
+      if (tNear > tEnter) {
+        tEnter = tNear;
+        nEnterX = 0;
+        nEnterY = nNearY;
+      }
+      if (tFar < tExit) tExit = tFar;
+      if (tEnter > tExit) return null;
     }
 
-    const t = tMin > 0.001 ? tMin : tMax > 0.001 ? tMax : -1;
-    if (t <= 0.001 || t >= maxT) return null;
+    // Origin inside the expanded rect (tEnter <= 0) or grazing the surface:
+    // there is no genuine entry, only an exit -> reject (no pass-through).
+    if (!(tEnter > HIT_EPS) || tEnter >= maxT || !(tExit >= tEnter)) return null;
 
-    // Hit point in world space
-    const hx = px + dx * t;
-    const hy = py + dy * t;
-    // Rotate normal back to world space
-    const wcos = Math.cos(angleRad);
-    const wsin = Math.sin(angleRad);
-    const nx = hitNx * wcos - hitNy * wsin;
-    const ny = hitNx * wsin + hitNy * wcos;
-    return { t, nx, ny, x: hx, y: hy };
+    // The slab test uses the rect inflated by `r`, which adds phantom area in
+    // the corners. If the entry lands in a corner region, redo the sweep as a
+    // circle-vs-corner-point test (the true Minkowski boundary) so angled guards
+    // are neither hit early nor reflected off a face normal.
+    const lHitX = lpx + ldx * tEnter;
+    const lHitY = lpy + ldy * tEnter;
+    let localNx = nEnterX;
+    let localNy = nEnterY;
+    let t = tEnter;
+
+    if (Math.abs(lHitX) > hw && Math.abs(lHitY) > hh) {
+      const cornerX = (lHitX > 0 ? 1 : -1) * hw;
+      const cornerY = (lHitY > 0 ? 1 : -1) * hh;
+      const ox = lpx - cornerX;
+      const oy = lpy - cornerY;
+      const c = ox * ox + oy * oy - r * r;
+      if (c < 0) return null; // origin already inside the corner cap
+      const b = 2 * (ox * ldx + oy * ldy);
+      const disc = b * b - 4 * c;
+      if (disc < 0) return null; // ray misses the rounded corner
+      const tCorner = (-b - Math.sqrt(disc)) / 2;
+      if (!(tCorner > HIT_EPS) || tCorner >= maxT) return null;
+
+      t = tCorner;
+      const hx = lpx + ldx * t;
+      const hy = lpy + ldy * t;
+      localNx = (hx - cornerX) / r;
+      localNy = (hy - cornerY) / r;
+    }
+
+    const x = px + dx * t;
+    const y = py + dy * t;
+
+    // Local normal -> world space (rotate by +angle)
+    const nx = localNx * cos - localNy * sin;
+    const ny = localNx * sin + localNy * cos;
+    const nLen = Math.sqrt(nx * nx + ny * ny) || 1;
+    return { t, nx: nx / nLen, ny: ny / nLen, x, y };
   }
 
   private getAimHit(
-    posX: number, posY: number, nx: number, ny: number, remaining: number,
+    posX: number, posY: number, dirX: number, dirY: number, remaining: number,
     left: number, right: number, top: number, bottom: number, ballRadius: number
   ): AimHit | null {
-    let best: AimHit | null = null;
+    // Hits must be strictly after the ray origin and strictly before the end of
+    // the remaining path; everything else is discarded *before* picking a best.
+    const limitT = remaining - HIT_EPS;
+    if (limitT <= HIT_EPS) return null;
 
-    const consider = (hit: AimHit | null) => {
-      if (hit && hit.t < (best?.t ?? Number.POSITIVE_INFINITY)) best = hit;
+    const consider = (candidate: AimHit | null, current: AimHit | null): AimHit | null => {
+      if (!candidate) return current;
+      if (!Number.isFinite(candidate.t)) return current;
+      if (candidate.t <= HIT_EPS || candidate.t >= limitT) return current;
+      if (current && candidate.t >= current.t) return current;
+      return candidate;
     };
 
-    // Walls
-    if (nx < 0) consider({ kind: 'wall', t: (left + ballRadius - posX) / nx, nx: 1, ny: 0, x: 0, y: 0 });
-    if (nx > 0) consider({ kind: 'wall', t: (right - ballRadius - posX) / nx, nx: -1, ny: 0, x: 0, y: 0 });
-    if (ny < 0) consider({ kind: 'wall', t: (top + ballRadius - posY) / ny, nx: 0, ny: 1, x: 0, y: 0 });
-    if (ny > 0) consider({ kind: 'wall', t: (bottom - ballRadius - posY) / ny, nx: 0, ny: -1, x: 0, y: 0 });
-    // Filter invalid wall hits and fill x/y
-    if (best && (best as AimHit).kind === 'wall') {
-      if ((best as AimHit).t <= 0.001 || (best as AimHit).t >= remaining - 0.01) {
-        best = null;
-      } else {
-        (best as AimHit).x = posX + nx * (best as AimHit).t;
-        (best as AimHit).y = posY + ny * (best as AimHit).t;
-      }
-    }
+    const wall = (t: number, nx: number, ny: number): AimHit => ({
+      kind: 'wall', t, nx, ny, x: posX + dirX * t, y: posY + dirY * t,
+    });
 
-    // Obstacles (Fase 2 prediction)
+    let best: AimHit | null = null;
+
+    // Walls (normal points back into the arena)
+    if (dirX < 0) best = consider(wall((left + ballRadius - posX) / dirX, 1, 0), best);
+    if (dirX > 0) best = consider(wall((right - ballRadius - posX) / dirX, -1, 0), best);
+    if (dirY < 0) best = consider(wall((top + ballRadius - posY) / dirY, 0, 1), best);
+    if (dirY > 0) best = consider(wall((bottom - ballRadius - posY) / dirY, 0, -1), best);
+
+    // Obstacles (pinball layout)
     for (const obs of this.level?.obstacles ?? []) {
+      let hit: { t: number; nx: number; ny: number; x: number; y: number } | null;
       if (obs.kind === 'circle') {
-        const h = this.rayCircleHit(posX, posY, nx, ny, ballRadius, remaining - 0.01, obs.x, obs.y, obs.radius);
-        if (h) consider({ kind: 'obstacle', ...h });
+        hit = this.rayCircleHit(posX, posY, dirX, dirY, ballRadius, limitT, obs.x, obs.y, obs.radius);
       } else {
         const angleRad = Phaser.Math.DegToRad(obs.angleDeg ?? 0);
-        const h = this.rayRectHit(posX, posY, nx, ny, ballRadius, remaining - 0.01, obs.x, obs.y, obs.width / 2, obs.height / 2, angleRad);
-        if (h) consider({ kind: 'obstacle', ...h });
+        hit = this.rayRectHit(
+          posX, posY, dirX, dirY, ballRadius, limitT,
+          obs.x, obs.y, obs.width / 2, obs.height / 2, angleRad
+        );
       }
+      if (hit) best = consider({ kind: 'obstacle', ...hit }, best);
     }
 
-    const finalBest = best as AimHit | null;
-    return finalBest && finalBest.t > 0.001 && finalBest.t < remaining - 0.01 ? finalBest : null;
+    return best;
   }
   private drawDottedSegment(x1: number, y1: number, x2: number, y2: number, segmentLength: number): void {
     if (!this.directionLine) return;
@@ -383,32 +488,43 @@ export class BattleScene extends Phaser.Scene {
     const maxBounces = 2; // allow prediction over pinball obstacles
     const segmentLength = 15;
 
-    while (remaining > 1 && bounces <= maxBounces) {
+    // Defensive limit: bounces + 1 straight segment (the loop always consumes
+    // `remaining`, this just guards against pathological float behaviour).
+    const maxIterations = maxBounces + 2;
+    for (let i = 0; i < maxIterations && bounces <= maxBounces && remaining > HIT_EPS; i++) {
       const hit = this.getAimHit(posX, posY, nx, ny, remaining, left, right, top, bottom, ballRadius);
 
-      if (hit) {
-        this.drawDottedSegment(posX, posY, hit.x, hit.y, segmentLength);
-
-        // Reflect direction across hit normal
-        const dot = nx * hit.nx + ny * hit.ny;
-        nx = nx - 2 * dot * hit.nx;
-        ny = ny - 2 * dot * hit.ny;
-        const nlen = Math.sqrt(nx * nx + ny * ny) || 1;
-        nx /= nlen;
-        ny /= nlen;
-
-        // Nudge forward slightly to avoid re-hit
-        posX = hit.x + nx * 0.5;
-        posY = hit.y + ny * 0.5;
-        remaining -= hit.t;
-        bounces++;
-        continue;
+      if (!hit) {
+        const endX = posX + nx * remaining;
+        const endY = posY + ny * remaining;
+        this.drawDottedSegment(posX, posY, endX, endY, segmentLength);
+        break;
       }
 
-      const endX = posX + nx * remaining;
-      const endY = posY + ny * remaining;
-      this.drawDottedSegment(posX, posY, endX, endY, segmentLength);
-      break;
+      this.drawDottedSegment(posX, posY, hit.x, hit.y, segmentLength);
+      remaining -= hit.t;
+
+      // Reflect direction across the hit normal (entry faces always have dot < 0).
+      const dot = nx * hit.nx + ny * hit.ny;
+      if (dot >= 0) break; // already moving away: nothing sensible to reflect
+
+      let rx = nx - 2 * dot * hit.nx;
+      let ry = ny - 2 * dot * hit.ny;
+      const rlen = Math.sqrt(rx * rx + ry * ry);
+      if (rlen < 1e-6) break; // degenerate (grazing) reflection
+
+      rx /= rlen;
+      ry /= rlen;
+
+      // Advance past the surface along the reflected normal. The nudge is larger
+      // than HIT_EPS so the same surface is not re-detected, keeping the line
+      // from folding back onto the obstacle.
+      remaining -= BOUNCE_NUDGE;
+      posX = hit.x + rx * BOUNCE_NUDGE;
+      posY = hit.y + ry * BOUNCE_NUDGE;
+      nx = rx;
+      ny = ry;
+      bounces++;
     }
   }
 
