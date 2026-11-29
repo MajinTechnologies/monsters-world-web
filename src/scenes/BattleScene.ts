@@ -121,8 +121,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('pointerupoutside', this.onPointerUp, this);
 
     // --- Exit button (X) outside arena ---
-    const exitX = this.add.text(1025, 55, 'X', {
-      fontSize: '56px',
+    const exitX = this.add.text(1032, 40, 'X', {
+      fontSize: '64px',
       color: '#ffffff',
     }).setInteractive({ useHandCursor: true });
 
