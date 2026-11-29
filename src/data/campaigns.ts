@@ -7,11 +7,21 @@ export type ObstacleShape =
   | { kind: 'circle'; x: number; y: number; radius: number }
   | { kind: 'rect'; x: number; y: number; width: number; height: number; angleDeg?: number };
 
+/** Green trigger zone: doubles ball velocity once on entry (no physics body). */
+export interface BoosterZone {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface LevelConfig {
   id: string;
   name: string;
   /** Pinball-style obstacles (static). Empty for Nivel Vacío. */
   obstacles: ObstacleShape[];
+  /** Optional speed-boost trigger zones. Absent on all levels except Nivel con Extras. */
+  boosters?: BoosterZone[];
 }
 
 export interface CampaignConfig {
@@ -37,6 +47,9 @@ export const DEMO_PINBALL_OBSTACLES: ObstacleShape[] = [
   { kind: 'circle', x: 540, y: 980, radius: 38 },
 ];
 
+/** Independent copy so future extras-only edits never mutate DEMO_PINBALL_OBSTACLES. */
+export const EXTRAS_PINBALL_OBSTACLES: ObstacleShape[] = DEMO_PINBALL_OBSTACLES.map((o) => ({ ...o }));
+
 export const CAMPAIGNS: CampaignConfig[] = [
   {
     id: 'demo',
@@ -52,6 +65,12 @@ export const CAMPAIGNS: CampaignConfig[] = [
         id: 'nivel-obstaculos',
         name: 'Nivel con Obstáculos',
         obstacles: DEMO_PINBALL_OBSTACLES,
+      },
+      {
+        id: 'nivel-extras',
+        name: 'Nivel con Extras',
+        obstacles: EXTRAS_PINBALL_OBSTACLES,
+        boosters: [{ x: 540, y: 1350, width: 140, height: 36 }],
       },
     ],
   },
