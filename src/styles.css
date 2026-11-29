@@ -26,6 +26,24 @@ html, body {
 }
 .screen.hidden { display: none; }
 
+/* ===== Home background (cubre #ui-inner, incluido el letterbox) ===== */
+#home-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url('./img/homebg.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity .12s;
+}
+#home-bg.ready { opacity: 1; }
+
+/* Solo Home: el fondo lo aporta #home-bg */
+#screen-home { background: transparent; }
+
 /* ===== Loading bar animation ===== */
 @keyframes load-fill {
   0%   { width: 0%; }

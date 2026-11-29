@@ -4,6 +4,7 @@
  */
 
 export const MENU_HTML = `
+<div id="home-bg" class="hidden" aria-hidden="true"></div>
 <!-- ===== LOADING SCREEN ===== -->
 <div id="screen-loading" class="screen">
   <div class="flex flex-col items-center justify-center h-full gap-8 px-6">
