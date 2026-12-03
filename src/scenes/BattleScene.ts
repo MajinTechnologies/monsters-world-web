@@ -464,8 +464,9 @@ export class BattleScene extends Phaser.Scene {
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
     if (!this.isDragging || !this.player || !this.directionLine) return;
 
-    // Slingshot: the ball stays at dragOrigin; draw a fixed 300 px preview from
-    // its edge, with up to 2 bounces and a continuous dash pattern.
+    // Slingshot: the ball stays at dragOrigin; draw a preview from its edge
+    // whose length grows with the drag (up to 300 px), with up to 2 bounces and
+    // a continuous dash pattern.
     this.directionLine.clear();
     this.directionLine.lineStyle(3, 0xffffff, 0.5);
 
@@ -479,8 +480,8 @@ export class BattleScene extends Phaser.Scene {
     const nx = dirX / dist;
     const ny = dirY / dist;
 
-    // Fixed preview length (independent of drag distance)
-    const lineLength = 300;
+    // Preview length grows with the drag distance, capped at 300 px
+    const lineLength = Math.min(dist, 300);
 
     // Start from edge of ball
     const ballRadius = 36;
