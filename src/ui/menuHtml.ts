@@ -240,7 +240,8 @@ export const MENU_HTML = `
   <div class="modal-glow absolute inset-0 pointer-events-none"></div>
   <div class="relative z-10 bg-[#1e1e2e] border-2 border-white/10 rounded-2xl p-6 mx-6 flex flex-col items-center gap-4 max-w-sm w-full">
     <span class="text-5xl">&#x1F6A7;</span>
-    <p class="text-center text-white text-sm leading-relaxed">¡Cuidado con el pasto recién cortado! Todavía estamos en obras, pero te avisamos cuando el estadio esté listo para la inauguración.</p>
+    <p class="text-center text-white text-base font-bold">Pasto recién cortado</p>
+    <p class="text-center text-game-gray text-xs leading-relaxed">Todavía estamos en obras, pero te avisamos cuando el estadio esté listo para la inauguración.</p>
     <button id="construction-modal-close" class="mt-2 w-full py-3 rounded-xl bg-game-orange text-white font-bold text-lg card-hover shadow-lg shadow-game-orange/30">Cerrar</button>
   </div>
 </div>
@@ -265,16 +266,16 @@ export const MENU_HTML = `
 <!-- ===== TAB BAR ===== -->
 <div id="tab-bar" class="hidden fixed bottom-0 left-0 right-0 z-50">
   <div class="max-w-[480px] mx-auto flex items-center justify-around bg-[#16161e] border-t border-white/10 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-    <button id="tab-coleccion" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="collection">
+    <button id="tab-coleccion" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="collection" aria-disabled="true">
       <span class="text-xl">&#x1F0CF;</span><span class="text-[10px] font-bold">Colecci&oacute;n</span>
     </button>
-    <button id="tab-gacha" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="gacha">
+    <button id="tab-gacha" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="gacha" aria-disabled="true">
       <span class="text-xl">&#x1FA99;</span><span class="text-[10px] font-bold">Captura</span>
     </button>
     <button id="tab-jugar" class="tab-btn flex flex-col items-center gap-0.5 text-game-orange" data-tab="home">
       <span class="text-xl">&#x2694;&#xFE0F;</span><span class="text-[10px] font-bold">Jugar</span>
     </button>
-    <button id="tab-tienda" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="shop">
+    <button id="tab-tienda" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="shop" aria-disabled="true">
       <span class="text-xl">&#x1F6D2;</span><span class="text-[10px] font-bold">Tienda</span>
     </button>
     <button id="tab-config" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="settings">

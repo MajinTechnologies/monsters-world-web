@@ -42,7 +42,10 @@ export class MenuUI {
     this.container.innerHTML = MENU_HTML;
 
     this.statusBar = new StatusBar();
-    this.tabBar = new TabBar({ onTabChange: (tab) => this.onTabChange(tab) });
+    this.tabBar = new TabBar({
+      onTabChange: (tab) => this.onTabChange(tab),
+      onTabLocked: () => this.showConstructionModal(),
+    });
     this.loadingUI = new LoadingUI(() => this.onLoadingComplete());
     this.homeUI = new HomeUI();
     this.collectionUI = new CollectionUI();
@@ -96,6 +99,10 @@ export class MenuUI {
     });
 
     if (onReady) onReady();
+  }
+
+  private showConstructionModal(): void {
+    document.getElementById('construction-modal')?.classList.remove('hidden');
   }
 
   startLoading(): void {

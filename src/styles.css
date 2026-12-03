@@ -187,3 +187,18 @@ html, body {
 .modal-glow {
   border-radius: 1rem;
 }
+
+/* ===== TAB LOCKED ===== */
+.tab-btn.tab-locked {
+  position: relative;
+}
+
+.tab-btn.tab-locked::after {
+  content: "\1F512";
+  position: absolute;
+  top: 0;
+  right: 6px;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}

@@ -7,6 +7,7 @@ export type TabId = 'home' | 'collection' | 'gacha' | 'shop' | 'settings';
 
 export interface TabBarCallbacks {
   onTabChange: (tab: TabId) => void;
+  onTabLocked?: (tab: TabId) => void;
 }
 
 export class TabBar {
@@ -24,7 +25,13 @@ export class TabBar {
     this.buttons.forEach(btn => {
       const tab = btn.dataset.tab as TabId;
       this.tabMap.set(tab, btn);
-      btn.addEventListener('click', () => this.selectTab(tab));
+      btn.addEventListener('click', () => {
+        if (btn.getAttribute('aria-disabled') === 'true') {
+          this.callbacks.onTabLocked?.(tab);
+          return;
+        }
+        this.selectTab(tab);
+      });
     });
   }
 
