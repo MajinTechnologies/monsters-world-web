@@ -6,7 +6,7 @@
 export const MENU_HTML = `
 <div id="home-bg" class="hidden" aria-hidden="true"></div>
 <!-- ===== LOADING SCREEN ===== -->
-<div id="screen-loading" class="screen">
+<div id="screen-loading" class="screen hidden">
   <div class="flex flex-col items-center justify-center h-full gap-8 px-6">
     <h1 class="text-4xl font-extrabold tracking-wider text-game-orange select-none">
       MONSTERS WORLD
