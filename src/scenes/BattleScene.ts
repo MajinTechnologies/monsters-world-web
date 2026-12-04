@@ -6,7 +6,8 @@
 
 import Phaser from 'phaser';
 import type { CampaignConfig, LevelConfig } from '../data/campaigns';
-import { getLevelConfig } from '../data/campaigns';
+import { getLevelConfig, getBossShape } from '../data/campaigns';
+import { addBossShape } from './bossShape';
 
 type AimHit =
   | { kind: 'wall'; t: number; nx: number; ny: number; x: number; y: number }
@@ -94,11 +95,12 @@ export class BattleScene extends Phaser.Scene {
     // --- Direction line graphics ---
     this.directionLine = this.add.graphics();
 
-    // --- Enemy (fire-red, static) ---
-    const enemyCircle = this.add.circle(540, 260, 48, 0xef4444);
-    const enemyObj = this.matter.add.gameObject(enemyCircle, {
+    // --- Enemy (fire-red, static) — shape varies per level ---
+    const boss = addBossShape(this, 540, 260, 48, 0xef4444, getBossShape(this.level));
+    const enemyObj = this.matter.add.gameObject(boss, {
       isStatic: true,
       restitution: 0.9,
+      shape: { type: 'circle', radius: 48 },
     });
     this.enemyBody = enemyObj.body as MatterJS.BodyType;
 
@@ -626,7 +628,7 @@ export class BattleScene extends Phaser.Scene {
     this.enemyHp = Math.max(0, this.enemyHp - damage);
 
     // Flash enemy red
-    const enemyObj = this.enemyBody?.gameObject as Phaser.GameObjects.Arc;
+    const enemyObj = this.enemyBody?.gameObject as Phaser.GameObjects.Shape;
     if (enemyObj) {
       enemyObj.setFillStyle(0xffffff);
       this.time.delayedCall(100, () => {

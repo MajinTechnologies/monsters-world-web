@@ -4,6 +4,8 @@
 
 import Phaser from 'phaser';
 import type { CampaignConfig, LevelConfig } from '../data/campaigns';
+import { getBossShape } from '../data/campaigns';
+import { addBossShape } from './bossShape';
 
 export class VersusScene extends Phaser.Scene {
   private loadingBar!: Phaser.GameObjects.Rectangle;
@@ -25,7 +27,7 @@ export class VersusScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#1e1e2e');
 
     // Boss - Cuadrante superior izquierda
-    this.add.circle(250, 450, 48, 0xef4444);
+    addBossShape(this, 250, 450, 48, 0xef4444, getBossShape(this.level));
     this.add.text(250, 320, 'BOSS', {
       fontSize: '48px',
       fontStyle: 'bold',

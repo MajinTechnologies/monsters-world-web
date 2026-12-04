@@ -15,6 +15,8 @@ export interface BoosterZone {
   height: number;
 }
 
+export type BossShape = 'diamond' | 'square' | 'star';
+
 export interface LevelConfig {
   id: string;
   name: string;
@@ -22,6 +24,8 @@ export interface LevelConfig {
   obstacles: ObstacleShape[];
   /** Optional speed-boost trigger zones. Absent on all levels except Nivel con Extras. */
   boosters?: BoosterZone[];
+  /** Visual-only boss shape. Hitbox stays circular. */
+  bossShape?: BossShape;
 }
 
 export interface CampaignConfig {
@@ -60,17 +64,20 @@ export const CAMPAIGNS: CampaignConfig[] = [
         id: 'nivel-vacio',
         name: 'Nivel Vacío',
         obstacles: [],
+        bossShape: 'diamond',
       },
       {
         id: 'nivel-obstaculos',
         name: 'Nivel con Obstáculos',
         obstacles: DEMO_PINBALL_OBSTACLES,
+        bossShape: 'square',
       },
       {
         id: 'nivel-extras',
         name: 'Nivel con Extras',
         obstacles: EXTRAS_PINBALL_OBSTACLES,
         boosters: [{ x: 540, y: 1350, width: 140, height: 36 }],
+        bossShape: 'star',
       },
     ],
   },
@@ -88,4 +95,8 @@ export function getCampaignById(id: string): CampaignConfig | undefined {
 
 export function getLevelConfig(campaignId: string, levelId: string): LevelConfig | undefined {
   return getCampaignById(campaignId)?.levels.find((l) => l.id === levelId);
+}
+
+export function getBossShape(level?: LevelConfig): BossShape {
+  return level?.bossShape ?? 'diamond';
 }
