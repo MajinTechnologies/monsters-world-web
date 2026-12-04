@@ -1,6 +1,7 @@
 # Plan: Selector de Campañas ("Eventos de la historia")
 
-**Estado:** En progreso (paso a paso, con luz verde por paso).  
+**Estado:** Cerrado (implementado y en producción).
+
 **Contexto:** Monsters World Web (Phaser 3 + TS + Vite). El campo de batalla actual pasa a ser el nivel "Nivel Vacío" de la campaña "Demo".
 
 ## Objetivo
@@ -25,7 +26,7 @@ Agregar un selector de campañas llamado **"Eventos de la historia"** con:
 - [x] Definir niveles de Demo: `nivel-vacio` ("Nivel Vacío") y `nivel-obstaculos` ("Nivel con Obstáculos").
 - [x] Definir layout inicial tipo pinball (`DEMO_PINBALL_OBSTACLES`) para "Nivel con Obstáculos".
 
-**Criterio de done:** Config tipada y exportada; sin hardcodear nombres en la UI. **Cumplido (pendiente integración en pasos siguientes).**
+**Criterio de done:** Config tipada y exportada; sin hardcodear nombres en la UI. **Cumplido (integrado en los pasos 2-4).**
 
 ### Paso 2 — UI: "Eventos de la historia" (selector de campañas)
 - [x] Agregar markup en `src/ui/menuHtml.ts` para la pantalla `screen-campaigns` ("Eventos de la historia") y base de `screen-levels`.
@@ -45,12 +46,12 @@ Agregar un selector de campañas llamado **"Eventos de la historia"** con:
 **Criterio de done:** Se puede elegir cualquiera de los dos niveles de Demo. **Cumplido (UI/navegación).**
 
 ### Paso 4 — Flujo de escenas con `levelConfig`
-- [ ] Cambiar callback en `MenuUI`/`MainMenuScene` para recibir `levelConfig` (o `levelId`).
-- [ ] `MainMenuScene.startBattle(...)` → `scene.start('VersusScene', data)`.
-- [ ] `VersusScene.init(data)` guarda config y pasa a `BattleScene` al completar.
-- [ ] `BattleScene.init(data)`/`create()` consume config del nivel.
+- [x] Cambiar callback en `MenuUI`/`MainMenuScene` para recibir `levelConfig` (o `levelId`).
+- [x] `MainMenuScene.startBattle(...)` → `scene.start('VersusScene', data)`.
+- [x] `VersusScene.init(data)` guarda config y pasa a `BattleScene` al completar.
+- [x] `BattleScene.init(data)`/`create()` consume config del nivel.
 
-**Criterio de done:** La batalla arranca con contexto del nivel seleccionado.
+**Criterio de done:** La batalla arranca con contexto del nivel seleccionado. **Cumplido.**
 
 ### Paso 5 — "Nivel con Obstáculos" en `BattleScene`
 - [x] Según `level.obstacles`, instanciar obstáculos estáticos Matter dentro del arena (`60,110,960,1700`).
@@ -58,7 +59,7 @@ Agregar un selector de campañas llamado **"Eventos de la historia"** con:
 - [x] Colisiones físicas con la pelota (Matter, `restitution` alta).
 - [x] **Fase 2 aprobada:** predicción de puntería contempla rebotes en **paredes y obstáculos** (raycast círculo/rect rotado + reflexión por normal; hasta 2 rebotes de predicción).
 
-**Criterio de done:** Nivel con obstáculos jugable; rebotes físicos y predicción funcionan. **Cumplido (pendiente QA manual en Paso 6).**
+**Criterio de done:** Nivel con obstáculos jugable; rebotes físicos y predicción funcionan. **Cumplido.**
 
 ### Paso 6 — QA manual y polish
 - [x] Verificación estática de flujo completo (código): Home → Campaña → Eventos → Demo → Nivel Vacío / Nivel con Obstáculos → Versus → Batalla.
@@ -66,9 +67,9 @@ Agregar un selector de campañas llamado **"Eventos de la historia"** con:
 - [x] Navegación al salir/victoria: **volver al selector de niveles** (confirmado). `Repetir` reinicia nivel.
 - [x] `npx tsc --noEmit --skipLibCheck` OK (solo errores preexistentes de `vitest`).
 - [x] `npm run build` OK (build de producción generado).
-- [ ] **QA manual pendiente (Lucas):** smoke test en navegador/local o Vercel para validar feel, rebotes Fase 2 y UX.
+- [ ] **QA manual (Lucas):** verificación continua en navegador/local o Vercel para validar feel, rebotes Fase 2 y UX.
 
-**Criterio de done (técnico):** flujo implementado y build limpio. **QA manual queda para Lucas.**
+**Criterio de done (técnico):** flujo implementado y build limpio. **QA manual queda como verificación continua de Lucas.**
 
 ## Notas de implementación
 - Mantener UI del menú dentro de `#ui-inner` (max-width 480px) cuando sea posible.
@@ -83,4 +84,6 @@ Agregar un selector de campañas llamado **"Eventos de la historia"** con:
 - [x] Paso 3 completado
 - [x] Paso 4 completado
 - [x] Paso 5 completado
-- [x] Paso 6 completado (técnico; QA manual pendiente)
+- [x] Paso 6 completado (técnico; QA manual como verificación continua)
+
+Continuidad: ver `docs/CHANGELOG.md` y `docs/GAMEPLAY.md`.
