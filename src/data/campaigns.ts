@@ -15,6 +15,14 @@ export interface BoosterZone {
   height: number;
 }
 
+export type PowerUpKind = 'health' | 'strength';
+
+export interface PowerUpConfig {
+  kind: PowerUpKind;
+  x: number;
+  y: number;
+}
+
 export type BossShape = 'diamond' | 'square' | 'star';
 
 export interface LevelConfig {
@@ -24,6 +32,7 @@ export interface LevelConfig {
   obstacles: ObstacleShape[];
   /** Optional speed-boost trigger zones. Absent on all levels except Nivel con Extras. */
   boosters?: BoosterZone[];
+  powerUps?: PowerUpConfig[];
   /** Visual-only boss shape. Hitbox stays circular. */
   bossShape?: BossShape;
 }
@@ -54,6 +63,15 @@ export const DEMO_PINBALL_OBSTACLES: ObstacleShape[] = [
 /** Independent copy so future extras-only edits never mutate DEMO_PINBALL_OBSTACLES. */
 export const EXTRAS_PINBALL_OBSTACLES: ObstacleShape[] = DEMO_PINBALL_OBSTACLES.map((o) => ({ ...o }));
 
+export const EXTRAS_POWER_UPS: PowerUpConfig[] = [
+  { kind: 'health', x: 540, y: 1500 },
+  { kind: 'health', x: 200, y: 1300 },
+  { kind: 'health', x: 880, y: 1300 },
+  { kind: 'strength', x: 540, y: 700 },
+  { kind: 'strength', x: 200, y: 350 },
+  { kind: 'strength', x: 880, y: 350 },
+];
+
 export const CAMPAIGNS: CampaignConfig[] = [
   {
     id: 'demo',
@@ -77,6 +95,7 @@ export const CAMPAIGNS: CampaignConfig[] = [
         name: 'Nivel con Extras',
         obstacles: EXTRAS_PINBALL_OBSTACLES,
         boosters: [{ x: 540, y: 1350, width: 140, height: 36 }],
+        powerUps: EXTRAS_POWER_UPS,
         bossShape: 'star',
       },
     ],

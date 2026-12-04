@@ -5,9 +5,15 @@
  */
 
 import Phaser from 'phaser';
-import type { CampaignConfig, LevelConfig } from '../data/campaigns';
+import type { CampaignConfig, LevelConfig, PowerUpConfig } from '../data/campaigns';
 import { getLevelConfig, getBossShape } from '../data/campaigns';
 import { addBossShape } from './bossShape';
+import { HealthBar } from './healthBar';
+import { PickupFeed, formatPickupMessage, HEALTH_TEXT_COLOR, STRENGTH_TEXT_COLOR } from './pickupFeed';
+import {
+  addPickup, applyHeal, computeDamage, PLAYER_MAX_HP, PICKUP_RADIUS,
+  STRENGTH_DURATION_MS, STRENGTH_PERCENT,
+} from './powerUps';
 
 type AimHit =
   | { kind: 'wall'; t: number; nx: number; ny: number; x: number; y: number }
@@ -32,6 +38,13 @@ export class BattleScene extends Phaser.Scene {
 
   // Enemy stats
   private enemyHp = 100;
+  private healthBar: HealthBar | null = null;
+  private pickupFeed: PickupFeed | null = null;
+  private strengthBadge: Phaser.GameObjects.Text | null = null;
+  private playerHp = PLAYER_MAX_HP;
+  private strengthEndsAt = 0;
+  private lastBadgeSeconds = -1;
+  private pickups: Array<{ config: PowerUpConfig; visual: Phaser.GameObjects.Graphics }> = [];
 
   constructor() {
     super({ key: 'BattleScene' });
@@ -44,6 +57,13 @@ export class BattleScene extends Phaser.Scene {
     this.isDragging = false;
     this.canDrag = true;
     this.wasInsideBooster = false;
+    this.playerHp = PLAYER_MAX_HP;
+    this.strengthEndsAt = 0;
+    this.lastBadgeSeconds = -1;
+    this.pickups = [];
+    this.healthBar = null;
+    this.pickupFeed = null;
+    this.strengthBadge = null;
   }
 
   private returnToLevelSelect(): void {
@@ -66,6 +86,13 @@ export class BattleScene extends Phaser.Scene {
     border.lineStyle(5, 0xffffff, 0.6);
     border.strokeRoundedRect(60, 110, 960, 1700, 40);
 
+    this.healthBar = new HealthBar(this, 21.5, 110, 26, 1700);
+    this.healthBar.setPercent((this.playerHp / PLAYER_MAX_HP) * 100);
+    this.pickupFeed = new PickupFeed(this, 6, 4, 300, 100);
+    this.strengthBadge = this.add.text(316, 58, '', {
+      fontSize: '22px', color: '#f97316', fontStyle: 'bold',
+    }).setDepth(100).setVisible(false);
+
     // --- Obstacles (pinball layout, static physics + visuals) ---
     this.obstacleGraphics = this.add.graphics();
     this.spawnObstacles();
@@ -79,6 +106,10 @@ export class BattleScene extends Phaser.Scene {
       const by = booster.y - booster.height / 2;
       boosterGraphics.fillRect(bx, by, booster.width, booster.height);
       boosterGraphics.strokeRect(bx, by, booster.width, booster.height);
+    }
+
+    for (const p of this.level?.powerUps ?? []) {
+      this.pickups.push({ config: p, visual: addPickup(this, p.x, p.y, p.kind) });
     }
 
     // --- Player ball (purple, dynamic) ---
@@ -173,6 +204,50 @@ export class BattleScene extends Phaser.Scene {
         });
       }
       this.wasInsideBooster = isInsideBooster;
+    }
+
+    this.updatePowerUps();
+    this.updateStrengthBadge();
+    this.pickupFeed?.update();
+  }
+
+  private updatePowerUps(): void {
+    if (!this.player) return;
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const p = this.pickups[i];
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, p.config.x, p.config.y) <= PICKUP_RADIUS) {
+        const { config, visual } = this.pickups[i];
+        this.pickups.splice(i, 1);
+        this.tweens.killTweensOf(visual);
+        visual.destroy();
+
+        if (config.kind === 'health') {
+          const next = applyHeal(this.playerHp, PLAYER_MAX_HP);
+          const healed = next - this.playerHp;
+          this.playerHp = next;
+          this.healthBar?.setPercent((this.playerHp / PLAYER_MAX_HP) * 100);
+          this.pickupFeed?.push(formatPickupMessage('health', healed), HEALTH_TEXT_COLOR);
+        } else {
+          this.strengthEndsAt = this.time.now + STRENGTH_DURATION_MS;
+          this.lastBadgeSeconds = -1;
+          this.pickupFeed?.push(formatPickupMessage('strength', 0), STRENGTH_TEXT_COLOR);
+        }
+      }
+    }
+  }
+
+  private updateStrengthBadge(): void {
+    const remaining = this.strengthEndsAt - this.time.now;
+    if (remaining <= 0) {
+      this.strengthBadge?.setVisible(false);
+      this.lastBadgeSeconds = -1;
+      return;
+    }
+    const seconds = Math.ceil(remaining / 1000);
+    if (seconds !== this.lastBadgeSeconds) {
+      this.strengthBadge?.setText(`FUERZA +${STRENGTH_PERCENT}% · ${seconds}s`);
+      this.strengthBadge?.setVisible(true);
+      this.lastBadgeSeconds = seconds;
     }
   }
 
@@ -619,12 +694,9 @@ export class BattleScene extends Phaser.Scene {
     if (!body) return;
 
     const speed = Math.sqrt(body.velocity.x ** 2 + body.velocity.y ** 2);
+    const damage = computeDamage(speed, this.time.now < this.strengthEndsAt);
+    if (damage <= 0) return;
 
-    // Only deal damage if moving fast enough
-    if (speed < 3) return;
-
-    // Damage proportional to speed
-    const damage = Math.max(1, Math.floor(speed));
     this.enemyHp = Math.max(0, this.enemyHp - damage);
 
     // Flash enemy red
@@ -670,7 +742,7 @@ export class BattleScene extends Phaser.Scene {
 
     btnReplay?.addEventListener('click', () => {
       modal.classList.add('hidden');
-      this.scene.restart();
+      this.scene.restart({ campaign: this.campaign, level: this.level });
     }, { once: true });
 
     btnExit?.addEventListener('click', () => {
