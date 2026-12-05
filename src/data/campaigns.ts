@@ -25,6 +25,9 @@ export interface PowerUpConfig {
 
 export type BossShape = 'diamond' | 'square' | 'star';
 
+export interface MinionConfig { x: number; y: number; radius: number; hp: number; }
+export interface PointConfig { x: number; y: number; }
+
 export interface LevelConfig {
   id: string;
   name: string;
@@ -33,6 +36,10 @@ export interface LevelConfig {
   /** Optional speed-boost trigger zones. Absent on all levels except Nivel con Extras. */
   boosters?: BoosterZone[];
   powerUps?: PowerUpConfig[];
+  minions?: MinionConfig[];
+  /** Optional per-level boss and player spawn positions. Defaults are (540,260) and (540,1610). */
+  bossStart?: PointConfig;
+  playerStart?: PointConfig;
   /** Visual-only boss shape. Hitbox stays circular. */
   bossShape?: BossShape;
 }
@@ -72,6 +79,31 @@ export const EXTRAS_POWER_UPS: PowerUpConfig[] = [
   { kind: 'strength', x: 880, y: 350 },
 ];
 
+export const MINION_LEVEL_OBSTACLES: ObstacleShape[] = [
+  { kind: 'rect', x: 226, y: 725, width: 328, height: 22, angleDeg: 59 },
+  { kind: 'rect', x: 839, y: 692, width: 362, height: 22, angleDeg: 121 },
+  { kind: 'rect', x: 354, y: 1157, width: 248, height: 22, angleDeg: 15 },
+  { kind: 'rect', x: 727, y: 1375, width: 317, height: 22, angleDeg: -29 },
+];
+
+export const MINION_LEVEL_MINIONS: MinionConfig[] = [
+  { x: 335, y: 437, radius: 22, hp: 50 },
+  { x: 443, y: 528, radius: 22, hp: 50 },
+  { x: 613, y: 534, radius: 22, hp: 50 },
+  { x: 764, y: 424, radius: 22, hp: 50 },
+];
+
+export const MINION_LEVEL_POWER_UPS: PowerUpConfig[] = [
+  { kind: 'health', x: 140, y: 1000 },
+  { kind: 'health', x: 900, y: 1050 },
+  { kind: 'health', x: 580, y: 1200 },
+  { kind: 'health', x: 300, y: 1600 },
+  { kind: 'health', x: 780, y: 1600 },
+  { kind: 'strength', x: 150, y: 420 },
+  { kind: 'strength', x: 900, y: 420 },
+  { kind: 'strength', x: 540, y: 700 },
+];
+
 export const CAMPAIGNS: CampaignConfig[] = [
   {
     id: 'demo',
@@ -97,6 +129,16 @@ export const CAMPAIGNS: CampaignConfig[] = [
         boosters: [{ x: 540, y: 1350, width: 140, height: 36 }],
         powerUps: EXTRAS_POWER_UPS,
         bossShape: 'star',
+      },
+      {
+        id: 'nivel-0',
+        name: 'Nivel 0',
+        obstacles: MINION_LEVEL_OBSTACLES,
+        minions: MINION_LEVEL_MINIONS,
+        powerUps: MINION_LEVEL_POWER_UPS,
+        bossStart: { x: 532, y: 306 },
+        playerStart: { x: 513, y: 1616 },
+        bossShape: 'diamond',
       },
     ],
   },

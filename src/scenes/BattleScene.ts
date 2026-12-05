@@ -5,7 +5,7 @@
  */
 
 import Phaser from 'phaser';
-import type { CampaignConfig, LevelConfig, PowerUpConfig } from '../data/campaigns';
+import type { CampaignConfig, LevelConfig, MinionConfig, PowerUpConfig } from '../data/campaigns';
 import { getLevelConfig, getBossShape } from '../data/campaigns';
 import { addBossShape } from './bossShape';
 import { HealthBar } from './healthBar';
@@ -38,6 +38,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Enemy stats
   private enemyHp = 100;
+  private minions: Array<{ config: MinionConfig; body: MatterJS.BodyType; visual: Phaser.GameObjects.Ellipse; hp: number }> = [];
   private healthBar: HealthBar | null = null;
   private pickupFeed: PickupFeed | null = null;
   private strengthBadge: Phaser.GameObjects.Text | null = null;
@@ -54,6 +55,7 @@ export class BattleScene extends Phaser.Scene {
     this.campaign = data?.campaign;
     this.level = data?.level ?? getLevelConfig('demo', 'nivel-vacio');
     this.enemyHp = 100;
+    this.minions = [];
     this.isDragging = false;
     this.canDrag = true;
     this.wasInsideBooster = false;
@@ -113,7 +115,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // --- Player ball (purple, dynamic) ---
-    const playerCircle = this.add.circle(540, 1610, 36, 0x8b5cf6);
+    const spawn = this.level?.playerStart ?? { x: 540, y: 1610 };
+    const playerCircle = this.add.circle(spawn.x, spawn.y, 36, 0x8b5cf6);
     this.player = this.matter.add.gameObject(playerCircle, {
       restitution: 0.9,
       friction: 0.001,
@@ -122,12 +125,14 @@ export class BattleScene extends Phaser.Scene {
     }) as unknown as Phaser.Physics.Matter.Image;
     playerCircle.setInteractive();
     this.player.setFixedRotation();
+    this.dragOrigin = { x: spawn.x, y: spawn.y };
 
     // --- Direction line graphics ---
     this.directionLine = this.add.graphics();
 
     // --- Enemy (fire-red, static) — shape varies per level ---
-    const boss = addBossShape(this, 540, 260, 48, 0xef4444, getBossShape(this.level));
+    const bossStart = this.level?.bossStart ?? { x: 540, y: 260 };
+    const boss = addBossShape(this, bossStart.x, bossStart.y, 48, 0xef4444, getBossShape(this.level));
     const enemyObj = this.matter.add.gameObject(boss, {
       isStatic: true,
       restitution: 0.9,
@@ -135,15 +140,24 @@ export class BattleScene extends Phaser.Scene {
     });
     this.enemyBody = enemyObj.body as MatterJS.BodyType;
 
+    for (const m of this.level?.minions ?? []) {
+      const visual = this.add.ellipse(m.x, m.y, m.radius * 2, m.radius * 1.77, 0xf43f5e).setStrokeStyle(3, 0xfda4af, 0.9);
+      const obj = this.matter.add.gameObject(visual, { isStatic: true, restitution: 0.95, shape: { type: 'circle', radius: m.radius } });
+      this.minions.push({ config: m, body: obj.body as MatterJS.BodyType, visual, hp: m.hp });
+    }
+
     // --- Collision detection ---
     this.matter.world.on('collisionstart', (event: any) => {
       for (const pair of event.pairs) {
         const a = pair.bodyA;
         const b = pair.bodyB;
         const playerBody = this.player?.body as MatterJS.BodyType;
+        if (!playerBody) continue;
         if ((a === playerBody || b === playerBody) && (a === this.enemyBody || b === this.enemyBody)) {
           this.onPlayerHitEnemy();
         }
+        const minion = this.minions.find((m) => m.body === a || m.body === b);
+        if (minion && (a === playerBody || b === playerBody)) this.onPlayerHitMinion(minion);
       }
     });
 
@@ -730,6 +744,42 @@ export class BattleScene extends Phaser.Scene {
         onComplete: () => dmgText.destroy(),
       });
     }
+  }
+
+  private onPlayerHitMinion(minion: { config: MinionConfig; body: MatterJS.BodyType; visual: Phaser.GameObjects.Ellipse; hp: number }): void {
+    if (minion.hp <= 0) return;
+    const body = this.player?.body as MatterJS.BodyType;
+    if (!body) return;
+    const speed = Math.hypot(body.velocity.x, body.velocity.y);
+    const damage = computeDamage(speed, this.time.now < this.strengthEndsAt);
+    if (damage <= 0) return;
+    minion.hp = Math.max(0, minion.hp - damage);
+    minion.visual.setFillStyle(0xffffff);
+    this.time.delayedCall(100, () => {
+      if (!minion.visual.active) return;
+      if (minion.hp > 0) {
+        minion.visual.setFillStyle(0xf43f5e);
+      } else {
+        const idx = this.minions.indexOf(minion);
+        if (idx !== -1) this.minions.splice(idx, 1);
+        this.matter.world.remove(minion.body);
+        minion.visual.destroy();
+      }
+    });
+
+    const dmgText = this.add.text(minion.config.x, minion.config.y - 40, `-${damage}`, {
+      fontSize: '28px',
+      color: '#ef4444',
+      fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.tweens.add({
+      targets: dmgText,
+      y: dmgText.y - 60,
+      alpha: 0,
+      duration: 800,
+      ease: 'Power2',
+      onComplete: () => dmgText.destroy(),
+    });
   }
 
   private showVictory(): void {
