@@ -38,7 +38,8 @@ Versión actual: **0.1.0**. Deploy demo: https://monsters-world-web.vercel.app
 ## 🚀 Instalación
 
 ```bash
-cd "Monsters World Web"
+git clone https://github.com/MajinTechnologies/monsters-world-web.git
+cd monsters-world-web
 npm install
 npm run dev
 ```
@@ -52,7 +53,15 @@ El servidor de desarrollo arranca en `http://localhost:3000`.
 | `npm run dev` | Servidor de desarrollo con hot reload en `http://localhost:3000` |
 | `npm run build` | Build de producción en `dist/` (Vite; no ejecuta type-check) |
 | `npm run preview` | Vista previa del build de producción |
-| `npm test` | Suite de tests (`vitest run`, 11 archivos / 78 tests) |
+| `npm test` | Suite de tests (`vitest run`, 13 archivos / 98 tests) |
+
+---
+
+## 🤝 Contribuir
+
+¿Querés sumar código o documentación? Mirá la guía de contribución
+**[CONTRIBUTING.md](./CONTRIBUTING.md)**: setup local, comandos, tests
+(Vitest) y convenciones de commits, ramas y pull requests.
 
 ---
 
