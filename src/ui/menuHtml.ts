@@ -1,11 +1,12 @@
 /**
- * menuHtml — raw HTML template for all menu screens.
+ * menuHtml â€” raw HTML template for all menu screens.
  * Exported as a string constant for use by MenuUI.
  */
 
 export const MENU_HTML = `
+<div id="home-bg" class="hidden" aria-hidden="true"></div>
 <!-- ===== LOADING SCREEN ===== -->
-<div id="screen-loading" class="screen">
+<div id="screen-loading" class="screen hidden">
   <div class="flex flex-col items-center justify-center h-full gap-8 px-6">
     <h1 class="text-4xl font-extrabold tracking-wider text-game-orange select-none">
       MONSTERS WORLD
@@ -37,8 +38,40 @@ export const MENU_HTML = `
   </div>
   <div class="flex flex-col gap-3 px-6 pb-28">
     <button id="btn-campaign" class="card-hover w-full py-4 rounded-xl bg-game-orange text-white text-lg font-bold shadow-lg shadow-game-orange/30">&#x1F3F0; Campa&ntilde;a</button>
-    <button id="btn-online" class="card-hover w-full py-4 rounded-xl bg-game-blue text-white text-lg font-bold shadow-lg shadow-game-blue/30">&#x1F310; Online</button>
-    <button id="btn-world" class="card-hover w-full py-4 rounded-xl bg-game-purple text-white text-lg font-bold shadow-lg shadow-game-purple/30">&#x1F30D; Mundial</button>
+    <button id="btn-online" class="card-hover w-full py-4 rounded-xl bg-game-blue/70 text-white text-lg font-bold shadow-lg shadow-game-blue/20 relative"><span class="absolute left-4">&#x1F512;</span><span class="inline-block ml-6">&#x1F310; Online</span></button>
+    <button id="btn-world" class="card-hover w-full py-4 rounded-xl bg-game-purple/70 text-white text-lg font-bold shadow-lg shadow-game-purple/20 relative"><span class="absolute left-4">&#x1F512;</span><span class="inline-block ml-6">&#x1F30D; Mundial</span></button>
+  </div>
+</div>
+
+<!-- ===== CAMPAIGNS / EVENTOS DE LA HISTORIA ===== -->
+<div id="screen-campaigns" class="screen hidden">
+  <div class="flex items-center justify-between px-4 py-3">
+    <button id="btn-campaigns-back" class="text-sm text-game-gray hover:text-white">&larr; Volver</button>
+    <div class="flex items-center gap-1.5 bg-game-purple/20 rounded-full px-3 py-1">
+      <span>&#x1FA99;</span>
+      <span id="coin-count-campaigns" class="text-sm font-bold text-game-purple">1,250</span>
+    </div>
+  </div>
+  <h2 class="text-xl font-bold text-center text-game-orange mb-2">Eventos de la historia</h2>
+  <p class="text-xs text-game-gray text-center mb-4 px-6">Seleccion&aacute; una campa&ntilde;a</p>
+  <div id="campaigns-list" class="flex flex-col gap-3 px-6 pb-28">
+    <!-- Rendered by MenuUI -->
+  </div>
+</div>
+
+<!-- ===== LEVEL SELECT (DEMO) ===== -->
+<div id="screen-levels" class="screen hidden">
+  <div class="flex items-center justify-between px-4 py-3">
+    <button id="btn-levels-back" class="text-sm text-game-gray hover:text-white">&larr; Volver</button>
+    <div class="flex items-center gap-1.5 bg-game-purple/20 rounded-full px-3 py-1">
+      <span>&#x1FA99;</span>
+      <span id="coin-count-levels" class="text-sm font-bold text-game-purple">1,250</span>
+    </div>
+  </div>
+  <h2 id="levels-title" class="text-xl font-bold text-center text-game-orange mb-2">Demo</h2>
+  <p class="text-xs text-game-gray text-center mb-4 px-6">Seleccion&aacute; un nivel</p>
+  <div id="levels-list" class="flex flex-col gap-3 px-6 pb-28">
+    <!-- Rendered by MenuUI -->
   </div>
 </div>
 
@@ -202,6 +235,17 @@ export const MENU_HTML = `
   </div>
 </div>
 
+<!-- ===== CONSTRUCTION MODAL ===== -->
+<div id="construction-modal" class="hidden fixed inset-0 z-[150] flex items-center justify-center" style="background:rgba(0,0,0,0.7);">
+  <div class="modal-glow absolute inset-0 pointer-events-none"></div>
+  <div class="relative z-10 bg-[#1e1e2e] border-2 border-white/10 rounded-2xl p-6 mx-6 flex flex-col items-center gap-4 max-w-sm w-full">
+    <span class="text-5xl">&#x1F6A7;</span>
+    <p class="text-center text-white text-base font-bold">Pasto recién cortado</p>
+    <p class="text-center text-game-gray text-xs leading-relaxed">Todavía estamos en obras, pero te avisamos cuando el estadio esté listo para la inauguración.</p>
+    <button id="construction-modal-close" class="mt-2 w-full py-3 rounded-xl bg-game-orange text-white font-bold text-lg card-hover shadow-lg shadow-game-orange/30">Cerrar</button>
+  </div>
+</div>
+
 <!-- ===== GACHA RESULT MODAL ===== -->
 <div id="gacha-modal" class="hidden fixed inset-0 z-[150] flex items-center justify-center" style="background:rgba(0,0,0,0.7);">
   <div class="modal-glow absolute inset-0 pointer-events-none"></div>
@@ -217,19 +261,21 @@ export const MENU_HTML = `
   </div>
 </div>
 
+<!-- ===== BATTLE EXIT MODAL ===== -->
+
 <!-- ===== TAB BAR ===== -->
 <div id="tab-bar" class="hidden fixed bottom-0 left-0 right-0 z-50">
   <div class="max-w-[480px] mx-auto flex items-center justify-around bg-[#16161e] border-t border-white/10 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-    <button id="tab-coleccion" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="collection">
+    <button id="tab-coleccion" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="collection" aria-disabled="true">
       <span class="text-xl">&#x1F0CF;</span><span class="text-[10px] font-bold">Colecci&oacute;n</span>
     </button>
-    <button id="tab-gacha" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="gacha">
+    <button id="tab-gacha" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="gacha" aria-disabled="true">
       <span class="text-xl">&#x1FA99;</span><span class="text-[10px] font-bold">Captura</span>
     </button>
     <button id="tab-jugar" class="tab-btn flex flex-col items-center gap-0.5 text-game-orange" data-tab="home">
       <span class="text-xl">&#x2694;&#xFE0F;</span><span class="text-[10px] font-bold">Jugar</span>
     </button>
-    <button id="tab-tienda" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="shop">
+    <button id="tab-tienda" class="tab-btn tab-locked flex flex-col items-center gap-0.5 text-game-gray" data-tab="shop" aria-disabled="true">
       <span class="text-xl">&#x1F6D2;</span><span class="text-[10px] font-bold">Tienda</span>
     </button>
     <button id="tab-config" class="tab-btn flex flex-col items-center gap-0.5 text-game-gray" data-tab="settings">
@@ -238,3 +284,4 @@ export const MENU_HTML = `
   </div>
 </div>
 `;
+;

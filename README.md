@@ -11,9 +11,13 @@ Juego web de **pinball + colección de monstruos** estilo Pokémon. Captura mons
 | 1. Menú principal completo | ✅ Completada |
 | 2. Colección + Sistema de monstruos | ✅ Completada |
 | 3. Tienda + Monetización | ⏳ Pendiente |
-| 4. Core Gameplay (Pinball) | ⏳ Pendiente |
+| 4. Core Gameplay (Pinball) | 🚧 En progreso |
 | 5. Modo Online (PvP) | ⏳ Pendiente |
 | 6. Deploy + Polish | ⏳ Pendiente |
+
+**Fase 4 — en progreso:** selector de campañas y niveles, 3 niveles demo (Vacío, Obstáculos, Extras), pantalla Versus, batalla pinball, forma de boss por nivel, booster de velocidad, power-ups y barra de vida. Falta daño recibido del boss/derrota, captura desde la batalla y contenido de la Historia principal.
+
+Versión actual: **0.1.0**. Deploy demo: https://monsters-world-web.vercel.app
 
 ---
 
@@ -25,6 +29,8 @@ Juego web de **pinball + colección de monstruos** estilo Pokémon. Captura mons
 | Lenguaje | TypeScript |
 | UI | HTML/CSS + Tailwind CSS |
 | Build Tool | Vite |
+| Tests | Vitest + happy-dom |
+| Deploy | Vercel |
 | Plataforma | Web (Mobile-first, portrait 9:16) |
 
 ---
@@ -44,10 +50,10 @@ El servidor de desarrollo arranca en `http://localhost:3000`.
 
 | Comando | Descripción |
 |---------|-------------|
-| `npm run dev` | Servidor de desarrollo con hot reload |
-| `npm run build` | Build de producción en `dist/` |
+| `npm run dev` | Servidor de desarrollo con hot reload en `http://localhost:3000` |
+| `npm run build` | Build de producción en `dist/` (Vite; no ejecuta type-check) |
 | `npm run preview` | Vista previa del build de producción |
-| `npm test` | Ejecuta la suite de tests (`vitest run`) |
+| `npm test` | Suite de tests (`vitest run`, 13 archivos / 98 tests) |
 
 ---
 
@@ -211,35 +217,51 @@ Cada monstruo tiene entre 2 y 4 habilidades con:
 
 ### 1. Loading Screen
 - Logo "MONSTERS WORLD" naranja
-- Barra de carga animada (~3 segundos)
-- Transición automática a Home
+- Barra de carga animada (~2.8 s de CSS, cierre a los 3 s)
+- Oculta por defecto en el markup; no tapa Home al volver de una batalla
 
 ### 2. Home / Jugar
+- Fondo `src/img/homebg.png`
 - StatusBar (monedas + stamina)
 - Avatar placeholder
-- Botones: Campaña, Online, Mundial
+- Botones: Campaña, Online (bloqueado), Mundial (bloqueado)
 
-### 3. Colección
-- Tabs por tipo (solo tipos capturados)
-- Grid 3 columnas de cartas verticales
-- Click en carta → Modal de detalle:
-  - Stats con barras (HP, ATK, DEF, SPD)
-  - Habilidades con daño y precisión
-  - Información de evolución
+### 3. Campaña / Eventos de la historia
+- Lista de campañas: Demo (desbloqueada) e Historia principal (bloqueada con candado)
+- Al tocar una campaña bloqueada se abre el modal de obras
 
-### 4. Tienda
+### 4. Selector de niveles (Demo)
+- Lista los 3 niveles: Nivel Vacío, Nivel con Obstáculos y Nivel con Extras
+- Navegación: niveles → campañas → Home
+
+### 5. Versus
+- Pantalla Jugador vs Boss con la forma del boss del nivel elegido
+- Barra de carga de 2 s y transición automática a la batalla
+
+### 6. Batalla
+- Canvas 1080×1920 con arena jugable 960×1700 y física Matter (slingshot)
+- Obstáculos tipo pinball, boss con HP 100 y forma por nivel
+- Booster y power-ups en Nivel con Extras
+- Barra de vida vertical, log de pickups y badge de fuerza
+- Botón X de salida con confirmación; modal de victoria con Repetir/Salir
+
+### 7. Colección (tab bloqueada)
+- Pantalla existente con tabs por tipo, grid de cartas y modal de detalle
+- La tab está bloqueada y abre el modal "Pasto recién cortado"
+
+### 8. Captura / Gacha (tab bloqueada)
+- Card con animación de volteo y modal de resultado
+- La tab está bloqueada y abre el modal de obras
+
+### 9. Tienda (tab bloqueada)
 - Paquetes: Monedas, Stamina, Skin Avatar, Mega Pack
+- La tab está bloqueada y abre el modal de obras
 
-### 5. Configuración
-- Audio: Sonido, Música (toggles)
+### 10. Configuración
+- Audio: sliders de volumen de Sonido y Música (0–100)
 - Controles: Vibración (toggle)
 - Cuenta: Jugador, Nivel
-- Créditos: Versión
-
-### 6. Captura (Gacha)
-- Card boca abajo con animación de volteo
-- Modal de resultado con efectos glow
-- Contador de monstruos capturados
+- Créditos: Monsters World v0.1.0
 
 ---
 
@@ -247,39 +269,68 @@ Cada monstruo tiene entre 2 y 4 habilidades con:
 
 ```
 Monsters World Web/
-├── index.html                    # Entry point HTML
-├── package.json                  # Dependencias
+├── index.html                    # Entry point HTML (modales de batalla)
+├── package.json                  # Dependencias y scripts
 ├── tsconfig.json                 # Config TypeScript
 ├── vite.config.ts                # Config Vite
+├── vitest.config.ts              # Config Vitest (happy-dom)
 ├── tailwind.config.js            # Config Tailwind + colores del juego
 ├── postcss.config.js             # Config PostCSS
+├── docs/
+│   ├── GAMEPLAY.md               # Sistemas de juego
+│   ├── CHANGELOG.md              # Histórico de cambios
+│   ├── DEPLOY.md                 # Deploy manual en Vercel
+│   └── PLAN-campaign-selector.md # Plan del selector de campañas
 └── src/
-    ├── main.ts                   # Bootstrap Phaser.Game
+    ├── main.ts                   # Bootstrap Phaser.Game (3 escenas activas)
     ├── styles.css                # Estilos globales + animaciones
     ├── config/
     │   └── game.config.ts        # Constantes del juego
     ├── data/
     │   ├── monsters.ts           # 42 monstruos definidos
-    │   └── PlayerCollection.ts   # Gestión de colección + monedas
+    │   ├── PlayerCollection.ts   # Gestión de colección + monedas
+    │   ├── SettingsStore.ts      # Persistencia de configuración
+    │   └── campaigns.ts          # Campañas, niveles, obstáculos y power-ups
+    ├── img/
+    │   └── homebg.png            # Fondo de Home
     ├── scenes/
-    │   ├── BootScene.ts          # Escena de arranque
-    │   ├── PreloadScene.ts       # Escena de carga
     │   ├── MainMenuScene.ts      # Escena principal (inicializa MenuUI)
-    │   └── GameScene.ts          # Escena de gameplay (placeholder)
+    │   ├── VersusScene.ts        # Jugador vs Boss antes de la batalla
+    │   ├── BattleScene.ts        # Batalla slingshot + pinball
+    │   ├── bossShape.ts          # Dibujo de la forma del boss
+    │   ├── healthBar.ts          # Barra de vida vertical
+    │   ├── powerUps.ts           # Daño, curación y dibujo de pickups
+    │   ├── pickupFeed.ts         # Log de pickups
+    │   ├── BootScene.ts          # Arranque (no registrada en main.ts)
+    │   ├── PreloadScene.ts       # Carga (no registrada en main.ts)
+    │   └── GameScene.ts          # Placeholder (no registrada en main.ts)
     └── ui/
         ├── menuHtml.ts           # Template HTML de todas las pantallas
-        ├── MenuUI.ts             # Orquestador de pantallas
-        ├── TabBar.ts             # Navegación por tabs
+        ├── MenuUI.ts             # Orquestador de pantallas + campañas
+        ├── TabBar.ts             # Navegación por tabs (con bloqueo)
         ├── StatusBar.ts          # Barra de monedas/stamina
         └── screens/
             ├── LoadingUI.ts      # Pantalla de carga
-            ├── HomeUI.ts         # Pantalla principal
+            ├── HomeUI.ts         # Pantalla principal + fondo
             ├── CollectionUI.ts   # Pantalla de colección
             ├── MonsterDetailUI.ts # Modal de detalle de monstruo
             ├── GachaUI.ts        # Pantalla de captura
             ├── ShopUI.ts         # Pantalla de tienda
             └── SettingsUI.ts     # Pantalla de configuración
 ```
+
+Los tests viven junto al código (`*.test.ts`): 11 archivos / 78 tests con Vitest.
+
+---
+
+## 📚 Documentación
+
+| Documento | Contenido |
+|-----------|-----------|
+| [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Arena, jugador, daño, niveles, booster, power-ups, HUD y puntería. |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Histórico completo de cambios por fecha y estado actual. |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Deploy manual en Vercel y validación previa. |
+| [docs/PLAN-campaign-selector.md](docs/PLAN-campaign-selector.md) | Plan del selector de campañas (cerrado). |
 
 ---
 
@@ -291,11 +342,14 @@ Monsters World Web/
 - Regeneración de stamina con tiempo
 - Skins de avatar
 
-### Fase 4: Core Gameplay
-- Mecánica de pinball (bola, flippers, bumpers)
-- Combate monstruo vs monstruo (turnos)
-- Sistema de habilidades en batalla
-- Captura de monstruos desde pinball
+### Fase 4: Core Gameplay (en progreso)
+- Selector de campañas/niveles y 3 niveles demo — implementado
+- Batalla slingshot con obstáculos tipo pinball — implementado
+- Pantalla Versus y forma de boss por nivel — implementado
+- Booster, power-ups y barra de vida (Nivel con Extras) — implementado
+- Daño recibido del boss y condición de derrota — pendiente
+- Captura de monstruos desde la batalla — pendiente
+- Contenido de la Historia principal — pendiente
 
 ### Fase 5: Modo Online
 - Matchmaking PvP
@@ -303,7 +357,7 @@ Monsters World Web/
 - Leaderboard global
 
 ### Fase 6: Deploy + Polish
-- Deploy en itch.io o dominio propio
+- Deploy demo en Vercel — implementado (https://monsters-world-web.vercel.app)
 - Optimización de performance
 - Sound effects y música
 - Tutorial interactivo
