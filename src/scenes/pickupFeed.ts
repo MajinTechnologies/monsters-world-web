@@ -24,23 +24,14 @@ export class PickupFeed {
   private readonly scene: Phaser.Scene;
   private readonly x: number;
   private readonly y: number;
-  private readonly panel: Phaser.GameObjects.Graphics;
   private readonly entries: FeedEntry[] = [];
   private readonly padding = 8;
   private readonly slotHeight = 28;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, width: number, height: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, _width: number, _height: number) {
     this.scene = scene;
     this.x = x;
     this.y = y;
-
-    this.panel = scene.add.graphics();
-    this.panel.fillStyle(0x0f172a, 0.85);
-    this.panel.fillRoundedRect(x, y, width, height, 12);
-    this.panel.lineStyle(1, 0xffffff, 0.15);
-    this.panel.strokeRoundedRect(x, y, width, height, 12);
-    this.panel.setDepth(105);
-    this.panel.setVisible(false);
   }
 
   push(message: string, color: string): void {
@@ -63,7 +54,6 @@ export class PickupFeed {
       expiresAt: this.scene.time.now + FEED_DURATION_MS,
     });
 
-    this.panel.setVisible(true);
     this.layout();
   }
 
@@ -78,11 +68,6 @@ export class PickupFeed {
         this.entries.splice(i, 1);
         changed = true;
       }
-    }
-
-    if (this.entries.length === 0) {
-      this.panel.setVisible(false);
-      return;
     }
 
     if (changed) {
@@ -106,7 +91,5 @@ export class PickupFeed {
       entry.text.setPosition(baseX, centerY);
       entry.text.setVisible(true);
     }
-
-    this.panel.setVisible(this.entries.length > 0);
   }
 }

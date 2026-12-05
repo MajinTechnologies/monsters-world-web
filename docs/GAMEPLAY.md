@@ -119,7 +119,7 @@ No tiene cuerpo físico ni interviene en la predicción de rebotes. Al iniciar u
 
 | Elemento | Detalle |
 |----------|---------|
-| Log de pickups | panel 300×100 en `(6, 4)`; hasta 3 entradas de 3 s cada una; la más nueva abajo |
+| Log de pickups | zona invisible de guía 300×100 en `(6, 4)` (sin relleno ni borde); hasta 3 entradas de 3 s; la más nueva abajo; solo se ve el texto |
 | Texto del log | 22 px, Arial bold; corazón en `#22c55e`, llama en `#fb923c` |
 | Mensajes | `Corazón +N HP`, `Corazón: vida al máximo`, `Llama: +25% fuerza (10s)` |
 | Badge de fuerza | en `(316, 58)`, 22 px bold `#f97316`: `FUERZA +25% · Ns`; oculto sin llama activa |
