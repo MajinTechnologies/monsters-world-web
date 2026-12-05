@@ -58,7 +58,10 @@ Definidos en `src/data/campaigns.ts`.
 | Demo | Nivel Vacío | ninguno | rombo | — |
 | Demo | Nivel con Obstáculos | 8 tipo pinball | cuadrado | — |
 | Demo | Nivel con Extras | los mismos 8 (copia) | estrella | booster + 3 corazones + 3 llamas |
+| Demo | Nivel 0 | 4 rectángulos de 22 px | rombo | 4 esbirros + 5 corazones + 3 llamas |
 | Historia principal | bloqueada | — | — | — |
+
+Cada nivel puede definir `bossStart` y `playerStart`; si no lo hace, se usan los valores por defecto `(540, 260)` para el boss y `(540, 1610)` para el jugador. Solo **Nivel 0** redefine ambos.
 
 ### Obstáculos (Nivel con Obstáculos y Nivel con Extras)
 
@@ -75,6 +78,49 @@ Definidos en `src/data/campaigns.ts`.
 
 Son cuerpos estáticos de Matter con `restitution 0.95`. Se dibujan en cian (`#22d3ee` / `#0891b2`).
 
+### Nivel 0
+
+Cuarto y último nivel de Demo, recreado desde `src/img/levels/level01.excalidraw`.
+
+| Propiedad | Valor |
+|-----------|-------|
+| Boss | rombo (`diamond`) en `(532, 306)` |
+| Spawn del jugador | `(513, 1616)` |
+| Obstáculos | 4 rectángulos estáticos de 22 px de grosor |
+| Esbirros | 4 (ver [Esbirros](#esbirros-solo-nivel-0)) |
+| Power-ups | 5 corazones + 3 llamas |
+| Booster | ninguno |
+
+| Forma | Posición | Tamaño | Ángulo |
+|-------|----------|--------|--------|
+| Rectángulo | `(226, 725)` | 328×22 | +59° |
+| Rectángulo | `(839, 692)` | 362×22 | +121° |
+| Rectángulo | `(354, 1157)` | 248×22 | +15° |
+| Rectángulo | `(727, 1375)` | 317×22 | -29° |
+
+| Tipo | Posiciones |
+|------|------------|
+| Corazón | `(140, 1000)`, `(900, 1050)`, `(580, 1200)`, `(300, 1600)`, `(780, 1600)` |
+| Llama | `(150, 420)`, `(900, 420)`, `(540, 700)` |
+
+Los power-ups usan la misma mecánica descrita en [Power-ups](#power-ups-nivel-con-extras-y-nivel-0).
+
+### Esbirros (solo Nivel 0)
+
+| Propiedad | Valor |
+|-----------|-------|
+| Cantidad | 4, en `(335, 437)`, `(443, 528)`, `(613, 534)`, `(764, 424)` |
+| Visual | elipse rosa `#f43f5e` con borde `#fda4af` (3 px) |
+| Cuerpo | círculo estático de radio 22, `restitution 0.95` (la bola rebota) |
+| HP | 50 cada uno |
+| Movimiento / IA | ninguno: quedan fijos en su posición |
+
+- **Daño:** se calcula con la **misma mecánica que el boss** — `computeDamage(velocidad, llamaActiva)`: 0 por debajo de velocidad 3, `max(1, floor(speed))` y +25 % con llama activa.
+- **Un golpe por impacto:** el daño se aplica en `collisionstart`, así que no hay doble conteo.
+- **Feedback:** flash blanco de 100 ms (vuelve al rosa si sobrevive), número de daño flotante y, al llegar a 0 HP, se eliminan el cuerpo y el visual.
+- **Sin ataque:** no hacen daño al jugador; no existe vida del jugador ni condición de derrota todavía.
+- **Puntería:** la línea predictiva **no** contempla los esbirros (decisión consciente; su comportamiento está pendiente de definir).
+
 ## Booster de velocidad
 
 | Propiedad | Valor |
@@ -86,7 +132,7 @@ Son cuerpos estáticos de Matter con `restitution 0.95`. Se dibujan en cian (`#2
 
 No tiene cuerpo físico ni interviene en la predicción de rebotes. Al iniciar un nuevo arrastre se rearma.
 
-## Power-ups (solo Nivel con Extras)
+## Power-ups (Nivel con Extras y Nivel 0)
 
 | Tipo | Posiciones | Efecto |
 |------|------------|--------|
@@ -96,6 +142,7 @@ No tiene cuerpo físico ni interviene en la predicción de rebotes. Al iniciar u
 - Recogida por distancia: **48 px** desde el centro de la bola.
 - Dibujo: radio visual 28 px, con pulso de escala 1.06 cada 0.9 s.
 - Una segunda llama **refresca** el temporizador de 10 s; no acumula porcentaje.
+- Las posiciones propias de Nivel 0 están en su [sección](#nivel-0).
 
 ## Barra de vida
 
@@ -142,8 +189,9 @@ Helper: `src/scenes/bossShape.ts`.
 | Nivel Vacío | rombo | polígono 0-based de 4 puntos |
 | Nivel con Obstáculos | cuadrado | lado `1.75r` |
 | Nivel con Extras | estrella | 5 puntas, radio interior `0.58r` |
+| Nivel 0 | rombo | polígono 0-based de 4 puntos |
 
-- En batalla, el boss está en `(540, 260)` con **hitbox circular r=48** en todos los casos.
+- En batalla, el boss aparece en `bossStart` (por defecto `(540, 260)`) con **hitbox circular r=48** en todos los casos.
 - La forma es solo visual; el radio de colisión no cambia.
 - Si el nivel no define forma, se usa rombo.
 
@@ -151,7 +199,7 @@ Helper: `src/scenes/bossShape.ts`.
 
 - **Home:** fondo `src/img/homebg.png`, monedas/stamina, avatar y botones Campaña, Online y Mundial. Online y Mundial muestran el modal de obras.
 - **Eventos de la historia:** lista de campañas; Demo desbloqueada e Historia principal con candado.
-- **Selector de niveles:** muestra los 3 niveles de Demo.
+- **Selector de niveles:** muestra los 4 niveles de Demo.
 - **Tabs:** Jugar y Config activos; Colección, Captura y Tienda bloqueados con `aria-disabled`, badge de candado y modal "Pasto recién cortado".
 - **Loading:** oculto por defecto en el markup; en el arranque normal se muestra 3 s (barra CSS de 2.8 s). Al volver de una batalla no se muestra.
 - **Modales de batalla:**
@@ -161,4 +209,4 @@ Helper: `src/scenes/bossShape.ts`.
 
 ## Verificación
 
-`npm test` ejecuta la suite de Vitest (11 archivos / 78 tests): colores de la barra de vida, daño/curación, formato del log, formas de boss, datos de campañas/power-ups, tabs bloqueadas y pantallas de UI.
+`npm test` ejecuta la suite de Vitest (12 archivos / 96 tests): colores de la barra de vida, daño/curación, formato del log, formas de boss, datos de campañas/power-ups/esbirros, tabs bloqueadas y pantallas de UI.
